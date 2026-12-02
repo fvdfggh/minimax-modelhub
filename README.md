@@ -24,7 +24,7 @@
 
 ## 快速开始
 
-在 `server/` 目录下：
+在仓库根目录：
 
 ```bash
 # 起火（控制台在 http://127.0.0.1:8790/console）
@@ -37,7 +37,20 @@ python -m modelhub preflight
 python -m modelhub status
 ```
 
-Windows 上可以直接双击 `server/start-modelhub.bat`。
+Windows 上可以直接双击 `run_modelhub.bat`（先清端口占用，再起服务；GPU / 端口 / 运行目录
+都可以用 `--gpu 3`、`--port 8791`、`--runtime D:\mh` 覆盖）。
+
+## 仓库结构
+
+```
+modelhub/            服务本体：CLI、HTTP、调度、驱动、控制台
+modelhub/tests/      探针与测试（probe_tree / probe_mem / test_hub）
+run_modelhub.bat     Windows 启动（清端口 + python -m modelhub serve）
+scripts/kill-port.bat
+imagegen.py          本地 ComfyUI 工作流引擎（UI 格式→API 格式、注入、批量出图），
+                     由 modelhub/drivers.py 导入，必须和 modelhub 包同级
+qwen21_inproc.py     Qwen-Image-2.1 二步出图：进程内跑，不起 ComfyUI 服务
+```
 
 ## 五个能力
 
@@ -313,12 +326,37 @@ config     看配置 / --write 导出
 拒掉合法请求。要再压这个峰值只能换掉 base64 这条协议（比如走临时文件），
 收益不值。
 
+## 附带工具
+
+### `qwen21_inproc.py`：不起 ComfyUI 的二步出图
+
+生图这条链只有 6 个节点，为它起一个常驻 HTTP 服务、再把 prompt 转回进程里执行纯属绕路：
+多一个 4 GB 进程、多一个端口、多一次序列化，卡还是同一张。这个脚本用 ComfyUI 的 python
+环境直接 import 同一套节点代码：
+
+```bash
+# 一次性：跑一张就退出（探针、排障）
+python qwen21_inproc.py --spec <规格.json>
+
+# 常驻：stdin/stdout 收发 JSON，模型按需装卸
+python qwen21_inproc.py --serve
+```
+
+必须用 ComfyUI 的 `python_embeded\python.exe` 跑（依赖 `comfy.*`）。
+
+### `imagegen.py`：ComfyUI 工作流引擎
+
+`modelhub/drivers.py` 用它把 UI 格式工作流现转成 API 格式（`/object_info`），只注入提示词 /
+尺寸 / 种子 / 步数，再提交、等 history、取回图片字节。`list_workflows` 供控制台列工作流，
+`items` 数组走批量出图。不单独运行。
+
 ## 已知边界
 
 - **不支持流式**。单卡上流式会把一个模型长时间钉在卡上，把别的能力全挡住；
   要流式就直连被加载模型的端口。
 - **ComfyUI 的模型不归本服务管**。它的模型写在每份工作流里，外面去改只会两边打架；
-  本服务只决定「要不要让它在卡上」。- **显存估算不是精确值**。首次靠文件大小 + 经验系数，实测一次后自动校准。
+  本服务只决定「要不要让它在卡上」。
+- **显存估算不是精确值**。首次靠文件大小 + 经验系数，实测一次后自动校准。
   `preflight` 的 `vram.tight` 提醒就是「装得下但余量小」。
 - **llama.cpp 的 reasoning 模型**会把内容放在 `reasoning_content`，
   `content` 可能为空 —— 这是模型行为，本服务原样透传。
