@@ -1034,7 +1034,7 @@ class Qwen21InprocDriver(Driver):
         * 没有 port（走 stdio），health 看进程还在不在；
         * `Loaded.pid` 是 worker 的真 pid，账本按 `spec.vram_mb` 估；
         * invoke 直接吃 prompt/尺寸/seed/items，不经过工作流 JSON（工作流那份在
-          `server/qwen21_inproc.py` 里照抄成调用序列，两处要一起改）。
+          `qwen21_inproc.py` 里照抄成调用序列，两处要一起改）。
 
     GPU 由 `_env()` 钉住（`CUDA_VISIBLE_DEVICES` 取自配置的 `gpu.index`），
     所以「聚合服务跑一张卡」是环境变量层面保证的，不是靠人记得加参数。
@@ -1079,7 +1079,7 @@ class Qwen21InprocDriver(Driver):
                              "配置 extra.python 指向 ComfyUI 的 python_embeded/python.exe"))
         if not Path(script).is_file():
             out.append(Issue("error", "qwen21.script", f"找不到执行器：{script or '（没配）'}",
-                             "配置 extra.script 指向剧本台的 server/qwen21_inproc.py"))
+                             "配置 extra.script 指向本项目的 qwen21_inproc.py"))
         if not Path(root, "main.py").is_file():
             out.append(Issue("error", "qwen21.root", f"ComfyUI 目录不对：{root or '（没配）'}"))
         else:

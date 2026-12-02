@@ -372,7 +372,7 @@ def default_models(gpu_index: int = 2) -> tuple[ModelSpec, ...]:
         为什么不像图片编辑那样借/托一个 ComfyUI：
             生图这条链是固定的 6 个节点（加载 → 2 步采样 → 解码），没有分支，
             也不需要用户改图。为它起一个服务、再把 prompt 转回进程里执行，
-            只是多一层壳。执行器见 `server/qwen21_inproc.py`，模型名和步骤
+            只是多一层壳。执行器见项目根目录的 `qwen21_inproc.py`，模型名和步骤
             写在这里，跟着工作流文件一起改。
         """
         server_dir = Path(__file__).resolve().parent.parent
